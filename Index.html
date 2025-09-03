@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RAL ↔ RGB/HEX Umrechner</title>
+  <meta name="description" content="Konvertiere RAL Classic Farbcodes in RGB/HEX – inklusive Farbvorschau, Suche und umgekehrter Suche (RGB → nächster RAL)." />
+  <style>
+    :root {
+      --bg: #0b0c10;
+      --card: #121318;
+      --text: #e6e7ea;
+      --muted: #9aa0aa;
+      --accent: #4ea8de;
+      --ring: #2b303a;
+      --success: #31c48d;
+      --warn: #ffb020;
+      --danger: #f05252;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji"; background: radial-gradient(1200px 800px at 20% -20%, #10121a 0%, #0b0c10 60%); color: var(--text); }
+    .container { max-width: 1000px; margin: 32px auto; padding: 0 16px; }
+    header { display: grid; gap: 8px; }
+    h1 { margin: 0; font-size: clamp(1.6rem, 3vw, 2.2rem); letter-spacing: .2px; }
+    p.lead { margin: 0; color: var(--muted); }
+    .grid { display: grid; grid-template-columns: 1.2fr .8fr; gap: 16px; margin-top: 20px; }
+    @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02)); border: 1px solid var(--ring); border-radius: var(--radius); padding: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+    .row { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; }
+    .controls { display: grid; gap: 12px; }
+    .field { display: grid; gap: 6px; }
+    label { font-size: .9rem; color: var(--muted); }
+    input, select, button, .pill { border-radius: 14px; border: 1px solid var(--ring); background: #0f1117; color: var(--text); padding: 12px 14px; font-size: 1rem; }
+    input::placeholder { color: #747b88; }
+    button { cursor: pointer; transition: transform .05s ease, opacity .2s ease; }
+    button:hover { opacity: .95; }
+    button:active { transform: translateY(1px); }
+    .btn { background: linear-gradient(180deg, #1a2230, #141925); }
+    .btn-accent { background: linear-gradient(180deg, #1f3a54, #16293e); border-color: #274a65; }
+    .btn-ghost { background: transparent; }
+    .hint { color: var(--muted); font-size: .9rem; }
+    .flex { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .swatch { width: 100%; min-height: 160px; border-radius: 14px; border: 1px solid var(--ring); box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); position: relative; overflow: hidden; }
+    .swatch::after { content: ""; position: absolute; inset: 0; background: conic-gradient(from 0deg at 120% -20%, rgba(255,255,255,.15), transparent 40%); mix-blend-mode: soft-light; }
+    .meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+    .meta .pill { text-align: center; }
+    .warning { display: none; margin-top: 8px; color: var(--warn); }
+    .ok { color: var(--success); }
+    .table { width: 100%; border-collapse: collapse; }
+    .table th, .table td { padding: 10px 8px; border-bottom: 1px solid var(--ring); font-size: .95rem; }
+    .table tbody tr:hover { background: rgba(255,255,255,.04); cursor: pointer; }
+    .spacer { height: 6px; }
+    footer { margin-top: 24px; color: var(--muted); font-size: .9rem; display: grid; gap: 8px; }
+    kbd { background: #13151c; border: 1px solid var(--ring); border-bottom-width: 3px; border-radius: 6px; padding: 1px 5px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+    .copy { cursor: pointer; font-size: .9rem; opacity: .85; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>RAL ↔ RGB/HEX Umrechner</h1>
+      <p class="lead">Suche einen <strong>RAL Classic</strong> Farbton oder gib einen <strong>RGB/HEX</strong>-Wert ein, um den nächsten RAL zu finden. Funktioniert offline mit einer Basisliste; lädt online automatisch die vollständige Tabelle.</p>
+    </header>
+
+    <div class="grid">
+      <!-- Left: Converter -->
+      <section class="card controls" aria-label="Konverter">
+        <div class="field">
+          <label for="ralInput">RAL-Code eingeben (z. B. <kbd>RAL 5010</kbd> oder <kbd>5010</kbd>)</label>
+          <div class="row">
+            <input id="ralInput" placeholder="RAL 3020 …" autocomplete="off" />
+            <button class="btn btn-accent" id="btnFindRal">Suchen</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="rgbInput">Oder RGB/HEX → nächster RAL (z. B. <kbd>0,79,124</kbd> oder <kbd>#004F7C</kbd>)</label>
+          <div class="row">
+            <input id="rgbInput" placeholder="R,G,B oder #RRGGBB" autocomplete="off" />
+            <button class="btn" id="btnNearest">Nächster RAL</button>
+          </div>
+          <small class="hint">Entfernung nach euklidischer Distanz im sRGB-Raum.</small>
+        </div>
+
+        <div class="field">
+          <label for="selectRal">Schnellauswahl</label>
+          <select id="selectRal"></select>
+        </div>
+
+        <div class="warning" id="statusMsg" role="status"></div>
+
+        <div class="swatch" id="swatch"></div>
+
+        <div class="meta" id="meta">
+          <div class="pill" id="metaCode">RAL —</div>
+          <div class="pill" id="metaHex">HEX —</div>
+          <div class="pill" id="metaRgb">RGB —</div>
+        </div>
+        <div class="flex">
+          <button class="btn" id="copyHex">HEX kopieren</button>
+          <button class="btn" id="copyRgb">RGB kopieren</button>
+          <span class="copy" id="copyFeedback" aria-live="polite"></span>
+        </div>
+      </section>
+
+      <!-- Right: Table/Search -->
+      <section class="card" aria-label="Alle Farben">
+        <div class="row">
+          <div class="field" style="width:100%">
+            <label for="filter">Liste filtern (Nummer/Name)</label>
+            <input id="filter" placeholder="z. B. 7035 oder grau" autocomplete="off" />
+          </div>
+          <button class="btn btn-ghost" id="btnReset">Zurücksetzen</button>
+        </div>
+        <div class="spacer"></div>
+        <div style="max-height: 460px; overflow: auto; border-radius: 12px; border: 1px solid var(--ring);">
+          <table class="table" id="tbl">
+            <thead>
+              <tr><th style="width:110px;">RAL</th><th>Name</th><th style="width:120px;">HEX</th><th style="width:140px;">RGB</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <footer>
+      <div>
+        <strong>Hinweis:</strong> HEX/RGB-Werte für <em>RAL Classic</em> sind verbreitete, inoffizielle sRGB-Annäherungen. Für verbindliche Farbabstimmungen nutze offizielle RAL-Standards (z. B. RAL 840‑HR Karten).
+      </div>
+      <div>
+        Datenquelle (vollständig, wird beim Laden abgerufen): <code>https://gist.githubusercontent.com/lunohodov/1995178/raw/ral_classic.csv</code>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    // --- Utility helpers ---
+    const $ = sel => document.querySelector(sel);
+    const $$ = sel => Array.from(document.querySelectorAll(sel));
+    const clamp = (v,min,max) => Math.max(min, Math.min(max, v));
+    const toHex2 = n => n.toString(16).padStart(2, '0').toUpperCase();
+    const rgbToHex = ({r,g,b}) => `#${toHex2(r)}${toHex2(g)}${toHex2(b)}`;
+    const parseRgbString = (s) => {
+      if (!s) return null;
+      s = s.trim();
+      if (/^#?[0-9A-Fa-f]{6}$/.test(s)) {
+        if (s[0] !== '#') s = '#' + s;
+        const r = parseInt(s.slice(1,3),16);
+        const g = parseInt(s.slice(3,5),16);
+        const b = parseInt(s.slice(5,7),16);
+        return { r, g, b };
+      }
+      const m = s.match(/^(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})$/);
+      if (!m) return null;
+      return { r: clamp(+m[1],0,255), g: clamp(+m[2],0,255), b: clamp(+m[3],0,255) };
+    };
+    const dist2 = (a,b) => {
+      const dr = a.r-b.r, dg = a.g-b.g, db = a.b-b.b;
+      return dr*dr + dg*dg + db*db;
+    };
+
+    // --- Data model ---
+    /** Each entry: { code: "RAL 5010", num: 5010, name: "Gentian blue / Enzianblau", rgb:{r,g,b}, hex:"#004F7C" } */
+    let RAL = [];
+
+    // Small offline fallback (common tones)
+    const FALLBACK = [
+      { code:"RAL 1023", num:1023, name:"Traffic yellow / Verkehrsgelb", rgb:{r:247,g:181,b:0}, hex:"#F7B500" },
+      { code:"RAL 2004", num:2004, name:"Pure orange / Reinorange", rgb:{r:226,g:83,b:4}, hex:"#E25304" },
+      { code:"RAL 3000", num:3000, name:"Flame red / Feuerrot", rgb:{r:167,g:41,b:32}, hex:"#A72920" },
+      { code:"RAL 3020", num:3020, name:"Traffic red / Verkehrsrot", rgb:{r:187,g:31,b:17}, hex:"#BB1F11" },
+      { code:"RAL 4006", num:4006, name:"Traffic purple / Verkehrspurpur", rgb:{r:144,g:51,b:115}, hex:"#903373" },
+      { code:"RAL 5005", num:5005, name:"Signal blue / Signalblau", rgb:{r:0,g:83,b:135}, hex:"#005387" },
+      { code:"RAL 5010", num:5010, name:"Gentian blue / Enzianblau", rgb:{r:0,g:79,b:124}, hex:"#004F7C" },
+      { code:"RAL 5015", num:5015, name:"Sky blue / Himmelblau", rgb:{r:0,g:124,b:175}, hex:"#007CAF" },
+      { code:"RAL 6005", num:6005, name:"Moss green / Moosgrün", rgb:{r:17,g:66,b:50}, hex:"#114232" },
+      { code:"RAL 6018", num:6018, name:"Yellow green / Gelbgrün", rgb:{r:96,g:153,b:59}, hex:"#60993B" },
+      { code:"RAL 6024", num:6024, name:"Traffic green / Verkehrsgrün", rgb:{r:0,g:131,b:81}, hex:"#008351" },
+      { code:"RAL 7001", num:7001, name:"Silver grey / Silbergrau", rgb:{r:138,g:149,b:151}, hex:"#8A9597" },
+      { code:"RAL 7016", num:7016, name:"Anthracite grey / Anthrazitgrau", rgb:{r:54,g:60,b:64}, hex:"#363C40" },
+      { code:"RAL 7035", num:7035, name:"Light grey / Lichtgrau", rgb:{r:197,g:199,b:196}, hex:"#CBD0CC" },
+      { code:"RAL 7042", num:7042, name:"Traffic grey A / Verkehrsgrau A", rgb:{r:139,g:145,b:146}, hex:"#8B9192" },
+      { code:"RAL 9001", num:9001, name:"Cream / Cremeweiß", rgb:{r:231,g:226,b:211}, hex:"#E7E2D3" },
+      { code:"RAL 9005", num:9005, name:"Jet black / Tiefschwarz", rgb:{r:14,g:14,b:16}, hex:"#0E0E10" },
+      { code:"RAL 9010", num:9010, name:"Pure white / Reinweiß", rgb:{r:240,g:240,b:232}, hex:"#F0F0E8" },
+      { code:"RAL 9016", num:9016, name:"Traffic white / Verkehrsweiß", rgb:{r:241,g:240,b:234}, hex:"#F1F0EA" }
+    ];
+
+    // CSV fetch (full list)
+    async function loadFullList() {
+      const status = $('#statusMsg');
+      try {
+        status.style.display = 'block';
+        status.textContent = 'Lade vollständige RAL-Tabelle …';
+        const url = 'https://gist.githubusercontent.com/lunohodov/1995178/raw/ral_classic.csv';
+        const res = await fetch(url, { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const csv = await res.text();
+        const parsed = parseRalCsv(csv);
+        if (parsed.length > 150) {
+          RAL = parsed; // replace fallback
+          status.innerHTML = 'Vollständige Tabelle geladen (' + RAL.length + ' Farben).';
+          status.classList.add('ok');
+        } else {
+          status.textContent = 'Hinweis: Konnte nur Teil-Daten laden – nutze Fallback.';
+        }
+      } catch (err) {
+        status.textContent = 'Offline oder Quelle nicht erreichbar – Fallback-Liste aktiv.';
+      }
+      render();
+    }
+
+    function parseRalCsv(csv) {
+      const lines = csv.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      // Expect header like: RAL RGB HEX CMYK LRV English German ...
+      const out = [];
+      for (let i = 1; i < lines.length; i++) {
+        const cols = lines[i].split(/\s{2,}|\t|\s\s+/).filter(Boolean);
+        // More robust: split by two+ spaces, but fallback to manual slicing.
+        // Alternatively, parse by regex capturing the known fields.
+        const m = lines[i].match(/^(RAL\s*\d{3,4})\s+(\d{1,3}-\d{1,3}-\d{1,3})\s+(#[0-9A-Fa-f]{6})\s+.*?\s+(.+?)\s+(?:[A-ZÄÖÜa-zäöüß\- ]+)/);
+        // If regex fails, try a simpler approach per known positions
+        let code, rgbStr, hex, english, german;
+        if (m) {
+          code = m[1].replace(/\s+/g,' ').trim();
+          rgbStr = m[2];
+          hex = m[3].toUpperCase();
+          english = m[4];
+        } else {
+          // Fallback split method
+          const parts = lines[i].split(/\s{2,}/);
+          code = parts[0]?.trim();
+          rgbStr = (parts[1]||'').trim();
+          hex = (parts[2]||'').trim();
+          english = (parts[5]||'').trim();
+        }
+        if (!code || !/^RAL\s*\d{3,4}$/.test(code) || !/^\d{1,3}-\d{1,3}-\d{1,3}$/.test(rgbStr) || !/^#[0-9A-Fa-f]{6}$/.test(hex)) continue;
+        const [r,g,b] = rgbStr.split('-').map(n=>+n);
+        const num = +code.replace(/\D/g,'');
+        out.push({ code: `RAL ${num}`, num, name: english || '', rgb:{r,g,b}, hex: hex.toUpperCase() });
+      }
+      // Sort by code number
+      out.sort((a,b)=>a.num-b.num);
+      return out;
+    }
+
+    function render() {
+      const data = RAL.length ? RAL : FALLBACK;
+      // Fill dropdown
+      const sel = $('#selectRal');
+      sel.innerHTML = data.map(d => `<option value="${d.num}">${d.code} — ${escapeHtml(d.name)}</option>`).join('');
+      // Fill table
+      const tbody = $('#tbl tbody');
+      tbody.innerHTML = data.map(d => `
+        <tr data-num="${d.num}">
+          <td>${d.code}</td>
+          <td>${escapeHtml(d.name)}</td>
+          <td>${d.hex}</td>
+          <td>${d.rgb.r}, ${d.rgb.g}, ${d.rgb.b}</td>
+        </tr>`).join('');
+      // Row click
+      $$('tbody tr').forEach(tr => tr.addEventListener('click', () => showByNum(+tr.dataset.num)));
+      // Default selection
+      showByNum(data[0].num);
+    }
+
+    function showByNum(num) {
+      const d = (RAL.length?RAL:FALLBACK).find(x => x.num === num);
+      if (!d) return;
+      updateUI(d);
+      $('#selectRal').value = String(d.num);
+      $('#ralInput').value = d.code;
+    }
+
+    function updateUI(d) {
+      $('#swatch').style.background = d.hex;
+      $('#metaCode').textContent = d.code + (d.name ? ` · ${d.name}` : '');
+      $('#metaHex').textContent = d.hex;
+      $('#metaRgb').textContent = `${d.rgb.r}, ${d.rgb.g}, ${d.rgb.b}`;
+    }
+
+    function escapeHtml(s){
+      return (s||'').replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+    }
+
+    // --- Event wiring ---
+    $('#btnFindRal').addEventListener('click', () => {
+      const s = $('#ralInput').value.trim().toUpperCase();
+      const n = parseInt(s.replace(/[^0-9]/g, ''), 10);
+      const d = (RAL.length?RAL:FALLBACK).find(x => x.num === n);
+      if (d) updateUI(d);
+    });
+    $('#selectRal').addEventListener('change', e => showByNum(+e.target.value));
+    $('#filter').addEventListener('input', e => {
+      const q = e.target.value.trim().toLowerCase();
+      const data = (RAL.length?RAL:FALLBACK).filter(d => String(d.num).includes(q) || d.code.toLowerCase().includes(q) || (d.name||'').toLowerCase().includes(q));
+      const tbody = $('#tbl tbody');
+      tbody.innerHTML = data.map(d => `
+        <tr data-num="${d.num}"><td>${d.code}</td><td>${escapeHtml(d.name)}</td><td>${d.hex}</td><td>${d.rgb.r}, ${d.rgb.g}, ${d.rgb.b}</td></tr>`).join('');
+      $$('tbody tr').forEach(tr => tr.addEventListener('click', () => showByNum(+tr.dataset.num)));
+    });
+    $('#btnReset').addEventListener('click', () => { $('#filter').value = ''; render(); });
+
+    $('#btnNearest').addEventListener('click', () => {
+      const s = $('#rgbInput').value.trim();
+      const c = parseRgbString(s);
+      if (!c) { flash('Ungültiges Format. Beispiel: 0,79,124 oder #004F7C', true); return; }
+      const data = RAL.length?RAL:FALLBACK;
+      let best = data[0], bestD = dist2(c, data[0].rgb);
+      for (let i=1;i<data.length;i++) {
+        const d2 = dist2(c, data[i].rgb);
+        if (d2 < bestD) { best = data[i]; bestD = d2; }
+      }
+      updateUI(best);
+      flash(`Nächster RAL: ${best.code} (${best.hex} · ${best.rgb.r},${best.rgb.g},${best.rgb.b})`);
+    });
+
+    $('#copyHex').addEventListener('click', () => copyText($('#metaHex').textContent));
+    $('#copyRgb').addEventListener('click', () => copyText($('#metaRgb').textContent));
+
+    function flash(msg, isWarn=false){
+      const el = $('#copyFeedback');
+      el.style.color = isWarn ? 'var(--warn)' : 'var(--success)';
+      el.textContent = msg;
+      setTimeout(()=> el.textContent = '', 2500);
+    }
+    async function copyText(text){
+      try { await navigator.clipboard.writeText(text); flash('Kopiert!'); } catch { flash('Konnte nicht kopieren', true); }
+    }
+
+    // Init
+    (function init(){
+      RAL = [...FALLBACK];
+      render();
+      loadFullList();
+    })();
+  </script>
+</body>
+</html>
